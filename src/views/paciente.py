@@ -9,23 +9,34 @@ _DISPLAY_COLS = [
 
 def render(df: pd.DataFrame) -> None:
     st.subheader("Historial por Paciente")
-    query = st.text_input("Buscar por nombre o apellido", placeholder="Ej: García")
 
-    if not query.strip():
-        st.info("Ingresá un nombre o apellido para buscar.")
+    pacientes = (
+        df[["NOMBRE", "APELLIDO"]]
+        .dropna()
+        .drop_duplicates()
+        .assign(FULL=lambda d: d["APELLIDO"].str.strip() + ", " + d["NOMBRE"].str.strip())
+        .sort_values("FULL")["FULL"]
+        .tolist()
+    )
+
+    if not pacientes:
+        st.info("No hay pacientes en la selección actual.")
         return
 
-    q = query.strip().upper()
+    selected = st.selectbox("Seleccioná un paciente", options=["— Seleccioná —"] + pacientes)
+
+    if selected == "— Seleccioná —":
+        st.info("Seleccioná un paciente para ver su historial.")
+        return
+
+    apellido, nombre = [p.strip() for p in selected.split(",", 1)]
     mask = (
-        df["NOMBRE"].astype(str).str.upper().str.contains(q, na=False)
-        | df["APELLIDO"].astype(str).str.upper().str.contains(q, na=False)
+        df["APELLIDO"].astype(str).str.strip() == apellido
+    ) & (
+        df["NOMBRE"].astype(str).str.strip() == nombre
     )
     result = df[mask].sort_values("FECHA", ascending=True, na_position="last")
 
-    if result.empty:
-        st.warning(f"No se encontraron registros para '{query}'.")
-        return
-
     cols = [c for c in _DISPLAY_COLS if c in result.columns]
-    st.caption(f"{len(result)} registro(s) encontrado(s)")
+    st.caption(f"{len(result)} registro(s)")
     st.dataframe(result[cols].reset_index(drop=True), use_container_width=True)
