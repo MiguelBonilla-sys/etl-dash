@@ -7,29 +7,43 @@ _DISPLAY_COLS = [
 ]
 
 
+def _build_patient_map(df: pd.DataFrame) -> dict[str, tuple[str, str]]:
+    """Devuelve {\"APELLIDO, NOMBRE\": (apellido, nombre)} sin entradas vacías."""
+    result = {}
+    for _, row in (
+        df[["NOMBRE", "APELLIDO"]]
+        .drop_duplicates()
+        .iterrows()
+    ):
+        apellido = str(row["APELLIDO"]).strip()
+        nombre = str(row["NOMBRE"]).strip()
+        if apellido.lower() == "nan" or nombre.lower() == "nan":
+            continue
+        if not apellido or not nombre:
+            continue
+        key = f"{apellido}, {nombre}"
+        result[key] = (apellido, nombre)
+    return dict(sorted(result.items()))
+
+
 def render(df: pd.DataFrame) -> None:
     st.subheader("Historial por Paciente")
 
-    pacientes = (
-        df[["NOMBRE", "APELLIDO"]]
-        .dropna()
-        .drop_duplicates()
-        .assign(FULL=lambda d: d["APELLIDO"].str.strip() + ", " + d["NOMBRE"].str.strip())
-        .sort_values("FULL")["FULL"]
-        .tolist()
-    )
+    patient_map = _build_patient_map(df)
 
-    if not pacientes:
+    if not patient_map:
         st.info("No hay pacientes en la selección actual.")
         return
 
-    selected = st.selectbox("Seleccioná un paciente", options=["— Seleccioná —"] + pacientes)
+    PLACEHOLDER = "— Seleccioná —"
+    options = [PLACEHOLDER] + list(patient_map.keys())
+    selected = st.selectbox("Seleccioná un paciente", options=options, key="patient_selectbox")
 
-    if selected == "— Seleccioná —":
+    if selected == PLACEHOLDER:
         st.info("Seleccioná un paciente para ver su historial.")
         return
 
-    apellido, nombre = [p.strip() for p in selected.split(",", 1)]
+    apellido, nombre = patient_map[selected]
     mask = (
         df["APELLIDO"].astype(str).str.strip() == apellido
     ) & (

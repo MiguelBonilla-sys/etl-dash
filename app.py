@@ -41,6 +41,7 @@ if "filters" not in st.session_state:
 def _clear_filters():
     for col in CHAINED_FILTERS + INDEPENDENT_FILTERS:
         st.session_state.pop(f"f_{col}", None)
+    st.session_state.pop("patient_selectbox", None)
     st.session_state.filters = {}
 
 
